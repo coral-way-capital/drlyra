@@ -45,7 +45,6 @@
     /* ── Remove remaining hardcoded (non-var) gradients ── */
     h1 { background: none !important; -webkit-text-fill-color: unset !important; color: var(--heading) !important; }
     .hero-sub-hl { background: none !important; -webkit-text-fill-color: #1DB954 !important; color: #1DB954 !important; }
-    .testi-avatar { background: rgba(29,185,84,0.16) !important; backdrop-filter: blur(6px); }
     .hero-amb { background: radial-gradient(circle, rgba(255,255,255,0.05), transparent 70%) !important; }
     .hero-device::before {
       background:
@@ -161,6 +160,10 @@
       .hero-sub { font-size: 16px; line-height: 1.45; margin: 0 auto 16px; text-wrap: balance; }
       .hero-actions { gap: 10px; width: 100%; }
       .hero-actions .btn-checkout { width: 100%; justify-content: center; gap: 6px; padding: 15px 14px; font-size: 17px; white-space: nowrap; line-height: 1.2; }
+      /* Bottom CTA uses the same one-line price label. The column is narrower
+         than the hero (page padding), so the type steps down just enough to
+         stay on one line from 360px through 390px. */
+      #final .btn-checkout { width: 100%; max-width: 100%; justify-content: center; gap: 6px; padding: 15px 12px; font-size: 15.5px; white-space: nowrap; line-height: 1.2; }
       .hero-actions .btn-ghost { padding: 10px 18px; font-size: 14px; }
       .hero-fine { margin: 0; font-size: 12px; color: rgba(255,255,255,0.5); }
     }
@@ -463,88 +466,6 @@
 
 
 <!-- ══════════════════════════════════════════
-     TESTIMONIALS
-══════════════════════════════════════════ -->
-<section id="testimonials">
-  <div class="wrap">
-
-    <div class="reveal" style="text-align:center; max-width:480px; margin:0 auto;">
-      <span class="section-eyebrow gt">Real readers</span>
-      <h2 class="section-h">What people are saying</h2>
-    </div>
-
-    <div class="testi-viewport">
-    <div class="testi-grid">
-
-      <div class="card testi-card reveal" style="transition-delay:.08s">
-        <div class="testi-stars">
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-        </div>
-        <p class="testi-text">I got my archetype as 'The Luminous Wanderer' and literally cried. It described me better than any therapy session ever has.</p>
-        <div class="testi-person">
-          <div class="testi-avatar">
-            <img src="https://i.pravatar.cc/88?img=47" alt="Sofia M." />
-          </div>
-          <div>
-            <div class="testi-name">Sofia M.</div>
-            <div class="testi-role">Spotify Wrapped listener</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card testi-card reveal" style="transition-delay:.16s">
-        <div class="testi-stars">
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-        </div>
-        <p class="testi-text">The Shadow Self section was uncomfortably accurate. I didn't expect an AI to call me out like that. Showed it to three friends immediately.</p>
-        <div class="testi-person">
-          <div class="testi-avatar">
-            <img src="https://i.pravatar.cc/88?img=11" alt="Daniel R." />
-          </div>
-          <div>
-            <div class="testi-name">Daniel R.</div>
-            <div class="testi-role">Indie &amp; jazz listener</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card testi-card reveal" style="transition-delay:.24s">
-        <div class="testi-stars">
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-          <svg viewBox="0 0 16 16"><path d="M8 1l1.9 3.8 4.2.6-3 3 .7 4.2L8 10.6l-3.8 2 .7-4.2-3-3 4.2-.6z"/></svg>
-        </div>
-        <p class="testi-text">I screenshotted my Signature Quote and made it my phone wallpaper within 60 seconds of reading it. Obsessed.</p>
-        <div class="testi-person">
-          <div class="testi-avatar">
-            <img src="https://i.pravatar.cc/88?img=32" alt="Camila V." />
-          </div>
-          <div>
-            <div class="testi-name">Camila V.</div>
-            <div class="testi-role">Late-night playlist curator</div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-    </div>
-  </div>
-</section>
-
-<hr class="rule" />
-
-
-<!-- ══════════════════════════════════════════
      LEAD CAPTURE
 ══════════════════════════════════════════ -->
 <section id="lead">
@@ -592,7 +513,7 @@
         <span style="color:var(--muted);font-size:15px;">Takes 30 seconds. The insight stays with you.</span>
       </p>
 
-      <div style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px;">
+      <div style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px; width:100%;">
         <button class="btn btn-checkout" id="final-checkout-btn">
           <span class="i18n-en">Decode My Wrapped — $7.99&nbsp;USD</span>
           <span class="i18n-es">Descubre tu perfil — $7.99&nbsp;USD</span>
@@ -761,7 +682,6 @@
   const revealGroups = [
     '.steps-grid .reveal',
     '.insights-grid .reveal',
-    '#testimonials .testi-grid .reveal',
   ];
   revealGroups.forEach(sel => {
     const els = gsap.utils.toArray(sel);
@@ -773,7 +693,7 @@
   });
   // Standalone reveal elements (section headers, lead box, final CTA) — one at a time
   document.querySelectorAll('.reveal').forEach(el => {
-    if (el.closest('.steps-grid, .insights-grid, .testi-grid')) return; // handled by the grouped stagger above
+    if (el.closest('.steps-grid, .insights-grid')) return; // handled by the grouped stagger above
     gsap.fromTo(el, { opacity: 0, y: 28 }, {
       opacity: 1, y: 0, duration: 0.7, ease: 'power3.out',
       scrollTrigger: { trigger: el, start: 'top 88%' },
@@ -786,7 +706,7 @@
   // turns vertical scroll into horizontal motion across the cards. Once the
   // last card clears, the pin releases and normal vertical scroll
   // continues down the page. The only interaction from the user is
-  // scrolling. Used for both "Four taps in Spotify" and testimonials.
+  // scrolling. Used for "Four taps in Spotify".
   //
   // The pin's scroll distance gets a 20% dead zone at the very start
   // (a held beat where nothing moves horizontally yet) so the first
@@ -813,14 +733,11 @@
       .to(track, { x: () => -getDistance(), ease: 'none', duration: 0.8 });
   }
 
-  // Both carousels share one matchMedia call — GSAP recommends registering
-  // all responsive setups under a single ScrollTrigger.matchMedia() call
-  // rather than one per breakpoint-handler, to avoid the handlers stepping
-  // on each other's context.
+  // GSAP recommends registering responsive setups under a single
+  // ScrollTrigger.matchMedia() call rather than one handler per breakpoint.
   ScrollTrigger.matchMedia({
     '(max-width: 560px)': function () {
       setupScrollJackCarousel('#how', '.steps-grid', '.steps-viewport');
-      setupScrollJackCarousel('#testimonials', '.testi-grid', '.testi-viewport');
     },
   });
 
