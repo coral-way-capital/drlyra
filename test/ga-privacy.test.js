@@ -418,3 +418,131 @@ test('purchase and CompletePayment fire once after a verified Stripe session', a
   assert.equal(second.payments.length, 0, 'CompletePayment fired again on a second visit in the same tab');
   await page.close();
 });
+
+
+// ── /wrapped: free-sample lead form and mobile first screen ─────────────
+
+async function openWrappedWithStubs(leadResponse) {
+  const page = await browser.newPage();
+  page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
+  const trackerRequests = [];
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const url = req.url();
+    if (url.includes('/submit-lead')) {
+      req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(leadResponse) }).catch(() => {});
+      return;
+    }
+    if (url.endsWith('/example')) {
+      req.respond({ status: 200, contentType: 'text/html', body: '<p>sample</p>' }).catch(() => {});
+      return;
+    }
+    if (TRACKER_HOST_PATTERN.test(url)) {
+      trackerRequests.push(requestBlob(req));
+      req.abort().catch(() => {});
+      return;
+    }
+    req.continue().catch(() => {});
+  });
+  await page.goto(BASE + '/wrapped', { waitUntil: 'domcontentloaded' });
+  // Mirror every gtag call into a list that survives the dataLayer read.
+  await page.evaluate(() => {
+    window.__events = [];
+    const orig = window.gtag;
+    window.gtag = function (...args) {
+      window.__events.push(JSON.parse(JSON.stringify(args)));
+      return orig.apply(this, args);
+    };
+  });
+  return { page, trackerRequests };
+}
+
+const LEAD_EMAIL = 'lead.test+drlyra@example.com';
+
+test('free-sample form fires generate_lead once, with no email, after a successful submit on /wrapped', async () => {
+  const { page, trackerRequests } = await openWrappedWithStubs({ ok: true });
+  await page.type('#lead-email', LEAD_EMAIL);
+  await page.click('#lead-btn');
+  await page.waitForFunction(() => window.__events.some((e) => e[0] === 'event' && e[1] === 'generate_lead'), { timeout: 5000 });
+  const events = await page.evaluate(() => window.__events);
+  await page.close();
+
+  const leads = events.filter((e) => e[0] === 'event' && e[1] === 'generate_lead');
+  assert.equal(leads.length, 1);
+  assert.deepEqual(Object.keys(leads[0][2]).sort(), ['language', 'lead_source']);
+  assert.equal(leads[0][2].lead_source, 'wrapped_free_sample');
+  assert.ok(!JSON.stringify(events).includes('@'), 'a gtag call carried something that looks like an email');
+  const leaked = trackerRequests.filter((u) => u.includes(LEAD_EMAIL) || u.includes(encodeURIComponent(LEAD_EMAIL)));
+  assert.deepEqual(leaked, [], 'the lead email reached a tracker request');
+});
+
+test('free-sample form does not fire generate_lead when /submit-lead fails', async () => {
+  const { page } = await openWrappedWithStubs({ ok: false });
+  await page.type('#lead-email', LEAD_EMAIL);
+  await page.click('#lead-btn');
+  await page.waitForFunction(() => document.getElementById('lead-msg').textContent.length > 0, { timeout: 5000 });
+  const events = await page.evaluate(() => window.__events);
+  await page.close();
+  assert.equal(events.filter((e) => e[0] === 'event' && e[1] === 'generate_lead').length, 0);
+});
+
+// TikTok's in-app browser header eats roughly 56-100px of the screen, so
+// the visible area is the device height minus 100px in the worst case.
+for (const [w, h] of [[360, 640], [375, 667], [390, 844]]) {
+  test('/wrapped hook, price and checkout CTA are above the fold at ' + w + 'x' + h + ' minus 100px webview chrome', async () => {
+    const page = await browser.newPage();
+    await page.setViewport({ width: w, height: h - 100, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await page.setRequestInterception(true);
+    page.on('request', (req) => (TRACKER_HOST_PATTERN.test(req.url()) ? req.abort() : req.continue()).catch(() => {}));
+    await page.goto(BASE + '/wrapped', { waitUntil: 'domcontentloaded' });
+    await new Promise((r) => setTimeout(r, 500));
+    const hero = await page.evaluate(() => {
+      const btn = document.getElementById('hero-checkout-btn');
+      const r = btn.getBoundingClientRect();
+      const h1 = document.querySelector('.hero-h1').getBoundingClientRect();
+      return {
+        lang: document.documentElement.lang,
+        h1Top: h1.top,
+        top: r.top,
+        bottom: r.bottom,
+        innerHeight: window.innerHeight,
+        label: btn.innerText,
+        opacity: getComputedStyle(btn).opacity,
+      };
+    });
+    assert.equal(hero.lang, 'es');
+    assert.match(hero.label, /Descubre/);
+    assert.match(hero.label, /\$7\.99/);
+    assert.ok(hero.h1Top >= 0, 'headline is hidden under the top of the screen');
+    assert.ok(hero.bottom <= hero.innerHeight, 'checkout CTA bottom ' + hero.bottom + 'px is below the ' + hero.innerHeight + 'px fold');
+    assert.equal(hero.opacity, '1');
+
+    // The English toggle keeps the same button, price and checkout handler.
+    await page.click('#lang-toggle');
+    const en = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      label: document.getElementById('hero-checkout-btn').innerText,
+      h1: document.querySelector('.hero-h1').innerText,
+    }));
+    await page.close();
+    assert.equal(en.lang, 'en');
+    assert.match(en.label, /\$7\.99/);
+    assert.match(en.h1, /Wrapped told you what/);
+  });
+}
+
+test('/wrapped Spanish CTA still fires checkout_click, begin_checkout and InitiateCheckout', async () => {
+  const { page } = await openWrappedWithStubs({ ok: true });
+  await page.evaluate(() => {
+    window.__ttq = [];
+    const origTrack = window.ttq && window.ttq.track;
+    window.ttq.track = function (...args) { window.__ttq.push(args); return origTrack && origTrack.apply(this, args); };
+  });
+  await page.click('#hero-checkout-btn').catch(() => {});
+  await new Promise((r) => setTimeout(r, 300));
+  const { events, ttq } = await page.evaluate(() => ({ events: window.__events, ttq: window.__ttq }));
+  await page.close();
+  assert.ok(events.some((e) => e[0] === 'event' && e[1] === 'checkout_click'));
+  assert.ok(events.some((e) => e[0] === 'event' && e[1] === 'begin_checkout' && e[2].value === 7.99 && e[2].currency === 'USD'));
+  assert.ok(ttq.some((e) => e[0] === 'InitiateCheckout'));
+});
