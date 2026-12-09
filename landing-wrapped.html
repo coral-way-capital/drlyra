@@ -1,9 +1,21 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dr. Lyra — Lo que tu Wrapped no te dijo</title>
+  <title>Dr. Lyra — What Your Wrapped Didn't Tell You</title>
+  <script>
+    // English unless the link says ?lang=es. Runs before the body is parsed
+    // so the first paint matches. Browser language is not consulted. Other
+    // query params (UTMs included) are left as they arrived.
+    (function () {
+      var q = (new URLSearchParams(location.search).get('lang') || '').toLowerCase();
+      if (q === 'es') {
+        document.documentElement.lang = 'es';
+        document.title = 'Dr. Lyra — Lo que tu Wrapped no te dijo';
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- Font CSS no longer blocks first paint: the hero shows at once in the
@@ -129,6 +141,15 @@
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
       border-radius: 100px; padding: 6px 12px; cursor: pointer;
     }
+    /* Both copies are in the DOM. <html lang> (set before first paint) picks one. */
+    html[lang="en"] .i18n-es { display: none !important; }
+    html[lang="es"] .i18n-en { display: none !important; }
+    .hero-h1 > .i18n-en,
+    .hero-h1 > .i18n-es,
+    .hero-sub > .i18n-en,
+    .hero-sub > .i18n-es { display: block; }
+    .hero-badge > .i18n-en,
+    .hero-badge > .i18n-es { display: inline-flex; align-items: center; gap: 8px; }
     @media (max-width: 560px) {
       nav { padding: 10px 16px; }
       .nav-wordmark span { display: none; }
@@ -166,7 +187,10 @@
     <img src="/images/drlyra-icon.svg" class="nav-logo-icon" alt="Dr. Lyra" aria-hidden="true" />
     <span class="nav-wordmark">Dr. Lyra<span> · AI psychologist</span></span>
   </a>
-  <button type="button" class="lang-toggle" id="lang-toggle" aria-label="Read in English" data-es="EN" data-en="ES">EN</button>
+  <button type="button" class="lang-toggle" id="lang-toggle" aria-label="Leer en español">
+    <span class="i18n-en">ES</span>
+    <span class="i18n-es">EN</span>
+  </button>
 </nav>
 
 
@@ -179,34 +203,40 @@
   <div class="hero-inner">
 
     <div class="hero-text">
-      <div class="hero-badge" data-i18n data-en="&lt;span class=&quot;badge-dot&quot;&gt;&lt;/span&gt; 9 sections &amp;nbsp;·&amp;nbsp; Works with your Wrapped &amp;nbsp;·&amp;nbsp; Instant access">
-        <span class="badge-dot"></span>
-        9 secciones &nbsp;·&nbsp; Funciona con tu Wrapped &nbsp;·&nbsp; Acceso inmediato
+      <div class="hero-badge">
+        <span class="i18n-en"><span class="badge-dot"></span> 9 sections &nbsp;·&nbsp; Works with your Wrapped &nbsp;·&nbsp; Instant access</span>
+        <span class="i18n-es"><span class="badge-dot"></span> 9 secciones &nbsp;·&nbsp; Funciona con tu Wrapped &nbsp;·&nbsp; Acceso inmediato</span>
       </div>
 
-      <!-- Spanish first; the nav toggle swaps in the English copy (data-en). -->
-      <h1 class="hero-h1" data-i18n data-en="Wrapped told you what. &lt;span class=&quot;hero-h1-accent gt&quot;&gt;Dr. Lyra shows you the why.&lt;/span&gt;">
-        Tu Wrapped te dice qué escuchas.
-        <span class="hero-h1-accent gt">Dr. Lyra te dice por qué.</span>
+      <!-- English by default. Spanish is the .i18n-es copy, shown for ?lang=es or the toggle. -->
+      <h1 class="hero-h1">
+        <span class="i18n-en">Wrapped told you what. <span class="hero-h1-accent gt">Dr. Lyra shows you the why.</span></span>
+        <span class="i18n-es">Tu Wrapped te dice qué escuchas. <span class="hero-h1-accent gt">Dr. Lyra te dice por qué.</span></span>
       </h1>
 
-      <p class="hero-sub" data-i18n data-en="Upload your &lt;span class=&quot;hero-sub-hl&quot;&gt;Spotify Wrapped&lt;/span&gt; and get the psychology behind your music in 9 sections.">
-        Sube tu <span class="hero-sub-hl">Spotify Wrapped</span> y descubre la psicología detrás de tu música, en 9&nbsp;secciones.
+      <p class="hero-sub">
+        <span class="i18n-en">Upload your <span class="hero-sub-hl">Spotify Wrapped</span> and get the psychology behind your music in 9 sections.</span>
+        <span class="i18n-es">Sube tu <span class="hero-sub-hl">Spotify Wrapped</span> y descubre la psicología detrás de tu música, en 9&nbsp;secciones.</span>
       </p>
 
       <div class="hero-actions">
         <button class="btn btn-checkout" id="hero-checkout-btn">
-          <span data-i18n data-en="Decode My Wrapped — $7.99">Descubre tu perfil — $7.99&nbsp;USD</span>
+          <span class="i18n-en">Decode My Wrapped — $7.99&nbsp;USD</span>
+          <span class="i18n-es">Descubre tu perfil — $7.99&nbsp;USD</span>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <p class="hero-fine" data-i18n data-en="One-time payment · No account needed · Powered by Stripe">Pago único · Sin cuenta · Pago seguro con Stripe</p>
+        <p class="hero-fine">
+          <span class="i18n-en">One-time payment · No account needed · Powered by Stripe</span>
+          <span class="i18n-es">Pago único · Sin cuenta · Pago seguro con Stripe</span>
+        </p>
         <a href="/example" class="btn-ghost">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
           </svg>
-          <span data-i18n data-en="Read what a real report feels like">Mira un informe real de ejemplo</span>
+          <span class="i18n-en">Read what a real report feels like</span>
+          <span class="i18n-es">Mira un informe real de ejemplo</span>
         </a>
       </div>
     </div>
@@ -522,12 +552,21 @@
     <div class="lead-box reveal">
       <div class="lead-text">
         <span class="section-eyebrow gt">Not ready yet?</span>
-        <h3 class="lead-h" data-i18n data-en="See a free sample report">Mira un informe de muestra gratis</h3>
-        <p class="lead-sub" data-i18n data-en="Drop your email and see a real example, right here.">Deja tu correo y ve un ejemplo real aquí mismo.</p>
+        <h3 class="lead-h">
+          <span class="i18n-en">See a free sample report</span>
+          <span class="i18n-es">Mira un informe de muestra gratis</span>
+        </h3>
+        <p class="lead-sub">
+          <span class="i18n-en">Drop your email and see a real example, right here.</span>
+          <span class="i18n-es">Deja tu correo y ve un ejemplo real aquí mismo.</span>
+        </p>
       </div>
       <form class="lead-form" id="lead-form">
-        <input class="lead-input" type="email" id="lead-email" placeholder="tu@correo.com" data-en-placeholder="your@email.com" required />
-        <button class="lead-btn" type="submit" id="lead-btn" data-i18n data-en="Show me">Muéstramelo</button>
+        <input class="lead-input" type="email" id="lead-email" placeholder="your@email.com" required />
+        <button class="lead-btn" type="submit" id="lead-btn">
+          <span class="i18n-en">Show me</span>
+          <span class="i18n-es">Muéstramelo</span>
+        </button>
       </form>
       <p class="lead-fine" id="lead-msg"></p>
     </div>
@@ -555,12 +594,16 @@
 
       <div style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px;">
         <button class="btn btn-checkout" id="final-checkout-btn">
-          <span data-i18n data-en="Decode My Wrapped — $7.99">Descubre tu perfil — $7.99&nbsp;USD</span>
+          <span class="i18n-en">Decode My Wrapped — $7.99&nbsp;USD</span>
+          <span class="i18n-es">Descubre tu perfil — $7.99&nbsp;USD</span>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <p style="font-size:13px;color:var(--muted);margin:0;" data-i18n data-en="One-time payment · No account needed · Powered by Stripe">Pago único · Sin cuenta · Pago seguro con Stripe</p>
+        <p style="font-size:13px;color:var(--muted);margin:0;">
+          <span class="i18n-en">One-time payment · No account needed · Powered by Stripe</span>
+          <span class="i18n-es">Pago único · Sin cuenta · Pago seguro con Stripe</span>
+        </p>
       </div>
 
       <div class="final-compat">
@@ -596,30 +639,31 @@
 
 
 <script>
-  // ── Language: Spanish first, English on the nav toggle ──────────
-  // Elements marked data-i18n hold the Spanish copy in their markup and
-  // the English copy in data-en (static strings written in this file).
-  const esCopy = new Map();
-  let lang = 'es';
-  function applyLang(next) {
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      if (!esCopy.has(el)) esCopy.set(el, el.innerHTML);
-      el.innerHTML = next === 'en' ? el.getAttribute('data-en') : esCopy.get(el);
-    });
+  // ── Language: English unless ?lang=es or the visitor toggles ────
+  // Copy lives in .i18n-en / .i18n-es. <html lang> is set in the head
+  // before first paint. The toggle only changes `lang` in the query
+  // string, so utm_* and every other param stay put. language_toggle
+  // fires here and nowhere else.
+  let lang = document.documentElement.lang === 'es' ? 'es' : 'en';
+  function syncLangChrome() {
+    lang = document.documentElement.lang === 'es' ? 'es' : 'en';
     const emailInput = document.getElementById('lead-email');
-    if (emailInput) {
-      if (!emailInput.dataset.esPlaceholder) emailInput.dataset.esPlaceholder = emailInput.placeholder;
-      emailInput.placeholder = next === 'en' ? emailInput.dataset.enPlaceholder : emailInput.dataset.esPlaceholder;
-    }
-    document.documentElement.lang = next;
+    if (emailInput) emailInput.placeholder = lang === 'es' ? 'tu@correo.com' : 'your@email.com';
     const toggle = document.getElementById('lang-toggle');
-    toggle.textContent = next === 'en' ? 'ES' : 'EN';
-    toggle.setAttribute('aria-label', next === 'en' ? 'Leer en español' : 'Read in English');
-    lang = next;
+    if (toggle) toggle.setAttribute('aria-label', lang === 'es' ? 'Read in English' : 'Leer en español');
+    document.title = lang === 'es'
+      ? 'Dr. Lyra — Lo que tu Wrapped no te dijo'
+      : "Dr. Lyra — What Your Wrapped Didn't Tell You";
   }
+  syncLangChrome();
   document.getElementById('lang-toggle').addEventListener('click', () => {
-    applyLang(lang === 'es' ? 'en' : 'es');
-    if (typeof gtag === 'function') gtag('event', 'language_toggle', { language: lang });
+    const next = lang === 'es' ? 'en' : 'es';
+    document.documentElement.lang = next;
+    const url = new URL(location.href);
+    url.searchParams.set('lang', next);
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+    syncLangChrome();
+    if (typeof gtag === 'function') gtag('event', 'language_toggle', { language: next });
   });
   const t = (es, en) => (lang === 'en' ? en : es);
 

@@ -422,7 +422,7 @@ test('purchase and CompletePayment fire once after a verified Stripe session', a
 
 // ── /wrapped: free-sample lead form and mobile first screen ─────────────
 
-async function openWrappedWithStubs(leadResponse) {
+async function openWrappedWithStubs(leadResponse, search = '') {
   const page = await browser.newPage();
   page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
   const trackerRequests = [];
@@ -444,7 +444,7 @@ async function openWrappedWithStubs(leadResponse) {
     }
     req.continue().catch(() => {});
   });
-  await page.goto(BASE + '/wrapped', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/wrapped' + search, { waitUntil: 'domcontentloaded' });
   // Mirror every gtag call into a list that survives the dataLayer read.
   await page.evaluate(() => {
     window.__events = [];
@@ -471,6 +471,7 @@ test('free-sample form fires generate_lead once, with no email, after a successf
   assert.equal(leads.length, 1);
   assert.deepEqual(Object.keys(leads[0][2]).sort(), ['language', 'lead_source']);
   assert.equal(leads[0][2].lead_source, 'wrapped_free_sample');
+  assert.equal(leads[0][2].language, 'en');
   assert.ok(!JSON.stringify(events).includes('@'), 'a gtag call carried something that looks like an email');
   const leaked = trackerRequests.filter((u) => u.includes(LEAD_EMAIL) || u.includes(encodeURIComponent(LEAD_EMAIL)));
   assert.deepEqual(leaked, [], 'the lead email reached a tracker request');
@@ -488,51 +489,136 @@ test('free-sample form does not fire generate_lead when /submit-lead fails', asy
 
 // TikTok's in-app browser header eats roughly 56-100px of the screen, so
 // the visible area is the device height minus 100px in the worst case.
+// English is the default. Spanish is the same layout behind ?lang=es.
 for (const [w, h] of [[360, 640], [375, 667], [390, 844]]) {
-  test('/wrapped hook, price and checkout CTA are above the fold at ' + w + 'x' + h + ' minus 100px webview chrome', async () => {
-    const page = await browser.newPage();
-    await page.setViewport({ width: w, height: h - 100, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-    await page.setRequestInterception(true);
-    page.on('request', (req) => (TRACKER_HOST_PATTERN.test(req.url()) ? req.abort() : req.continue()).catch(() => {}));
-    await page.goto(BASE + '/wrapped', { waitUntil: 'domcontentloaded' });
-    await new Promise((r) => setTimeout(r, 500));
-    const hero = await page.evaluate(() => {
-      const btn = document.getElementById('hero-checkout-btn');
-      const r = btn.getBoundingClientRect();
-      const h1 = document.querySelector('.hero-h1').getBoundingClientRect();
-      return {
-        lang: document.documentElement.lang,
-        h1Top: h1.top,
-        top: r.top,
-        bottom: r.bottom,
-        innerHeight: window.innerHeight,
-        label: btn.innerText,
-        opacity: getComputedStyle(btn).opacity,
-      };
+  for (const [lang, search, labelRe, h1Re] of [
+    ['en', '', /Decode My Wrapped[\s\S]*\$7\.99\s*USD/, /Wrapped told you what/],
+    ['es', '?lang=es', /Descubre[\s\S]*\$7\.99\s*USD/, /Tu Wrapped/],
+  ]) {
+    test('/wrapped ' + lang + ' hook, price and checkout CTA are above the fold at ' + w + 'x' + h + ' minus 100px webview chrome', async () => {
+      const page = await browser.newPage();
+      await page.setViewport({ width: w, height: h - 100, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await page.setRequestInterception(true);
+      page.on('request', (req) => (TRACKER_HOST_PATTERN.test(req.url()) ? req.abort() : req.continue()).catch(() => {}));
+      await page.goto(BASE + '/wrapped' + search, { waitUntil: 'domcontentloaded' });
+      await new Promise((r) => setTimeout(r, 500));
+      const hero = await page.evaluate(() => {
+        const btn = document.getElementById('hero-checkout-btn');
+        const r = btn.getBoundingClientRect();
+        const h1 = document.querySelector('.hero-h1').getBoundingClientRect();
+        return {
+          lang: document.documentElement.lang,
+          h1Top: h1.top,
+          h1: document.querySelector('.hero-h1').innerText,
+          top: r.top,
+          bottom: r.bottom,
+          innerHeight: window.innerHeight,
+          label: btn.innerText,
+          opacity: getComputedStyle(btn).opacity,
+        };
+      });
+      await page.close();
+      assert.equal(hero.lang, lang);
+      assert.match(hero.label, labelRe);
+      assert.match(hero.h1, h1Re);
+      assert.ok(hero.h1Top >= 0, 'headline is hidden under the top of the screen');
+      assert.ok(hero.bottom <= hero.innerHeight, 'checkout CTA bottom ' + hero.bottom + 'px is below the ' + hero.innerHeight + 'px fold');
+      assert.equal(hero.opacity, '1');
     });
-    assert.equal(hero.lang, 'es');
-    assert.match(hero.label, /Descubre/);
-    assert.match(hero.label, /\$7\.99/);
-    assert.ok(hero.h1Top >= 0, 'headline is hidden under the top of the screen');
-    assert.ok(hero.bottom <= hero.innerHeight, 'checkout CTA bottom ' + hero.bottom + 'px is below the ' + hero.innerHeight + 'px fold');
-    assert.equal(hero.opacity, '1');
-
-    // The English toggle keeps the same button, price and checkout handler.
-    await page.click('#lang-toggle');
-    const en = await page.evaluate(() => ({
-      lang: document.documentElement.lang,
-      label: document.getElementById('hero-checkout-btn').innerText,
-      h1: document.querySelector('.hero-h1').innerText,
-    }));
-    await page.close();
-    assert.equal(en.lang, 'en');
-    assert.match(en.label, /\$7\.99/);
-    assert.match(en.h1, /Wrapped told you what/);
-  });
+  }
 }
 
-test('/wrapped Spanish CTA still fires checkout_click, begin_checkout and InitiateCheckout', async () => {
-  const { page } = await openWrappedWithStubs({ ok: true });
+test('/wrapped stays English when the browser language is Spanish', async () => {
+  const page = await browser.newPage();
+  await page.evaluateOnNewDocument(() => {
+    Object.defineProperty(Navigator.prototype, 'language', { configurable: true, get: () => 'es-MX' });
+    Object.defineProperty(Navigator.prototype, 'languages', { configurable: true, get: () => ['es-MX', 'es', 'en-US'] });
+  });
+  await page.setRequestInterception(true);
+  page.on('request', (req) => (TRACKER_HOST_PATTERN.test(req.url()) ? req.abort() : req.continue()).catch(() => {}));
+  await page.goto(BASE + '/wrapped', { waitUntil: 'domcontentloaded' });
+  const hero = await page.evaluate(() => ({
+    navigatorLanguage: navigator.language,
+    navigatorLanguages: Array.from(navigator.languages),
+    lang: document.documentElement.lang,
+    label: document.getElementById('hero-checkout-btn').innerText,
+    h1: document.querySelector('.hero-h1').innerText,
+  }));
+  await page.close();
+  assert.equal(hero.navigatorLanguage, 'es-MX');
+  assert.equal(hero.navigatorLanguages[0], 'es-MX');
+  assert.equal(hero.lang, 'en');
+  assert.match(hero.label, /Decode My Wrapped[\s\S]*\$7\.99\s*USD/);
+  assert.match(hero.h1, /Wrapped told you what/);
+  assert.ok(!/Tu Wrapped/.test(hero.h1));
+});
+
+test('/wrapped ?lang=es shows Spanish and keeps UTM params', async () => {
+  const page = await browser.newPage();
+  await page.setRequestInterception(true);
+  page.on('request', (req) => (TRACKER_HOST_PATTERN.test(req.url()) ? req.abort() : req.continue()).catch(() => {}));
+  await page.goto(BASE + '/wrapped?utm_source=tiktok&utm_medium=paid&lang=es', { waitUntil: 'domcontentloaded' });
+  const hero = await page.evaluate(() => ({
+    lang: document.documentElement.lang,
+    label: document.getElementById('hero-checkout-btn').innerText,
+    h1: document.querySelector('.hero-h1').innerText,
+    search: location.search,
+  }));
+  await page.close();
+  assert.equal(hero.lang, 'es');
+  assert.match(hero.label, /Descubre[\s\S]*\$7\.99\s*USD/);
+  assert.match(hero.h1, /Tu Wrapped/);
+  assert.match(hero.search, /utm_source=tiktok/);
+  assert.match(hero.search, /utm_medium=paid/);
+  assert.match(hero.search, /(?:^|[?&])lang=es(?:&|$)/);
+});
+
+test('language_toggle fires only on a manual toggle, with no PII, and keeps UTM params', async () => {
+  const page = await browser.newPage();
+  await page.evaluateOnNewDocument(() => {
+    window.__events = [];
+    let impl = function () {};
+    Object.defineProperty(window, 'gtag', {
+      configurable: true,
+      get() { return impl; },
+      set(fn) {
+        impl = function () {
+          const args = Array.from(arguments);
+          if (args[0] === 'event') {
+            window.__events.push([args[0], args[1], args[2] ? JSON.parse(JSON.stringify(args[2])) : undefined]);
+          }
+          return fn.apply(this, arguments);
+        };
+      },
+    });
+  });
+  await page.setRequestInterception(true);
+  page.on('request', (req) => (TRACKER_HOST_PATTERN.test(req.url()) ? req.abort() : req.continue()).catch(() => {}));
+  await page.goto(BASE + '/wrapped?utm_source=tiktok&utm_campaign=hero', { waitUntil: 'domcontentloaded' });
+  const before = await page.evaluate(() => window.__events.filter((e) => e[1] === 'language_toggle'));
+  assert.deepEqual(before, []);
+  await page.click('#lang-toggle');
+  const after = await page.evaluate(() => ({
+    events: window.__events,
+    lang: document.documentElement.lang,
+    search: location.search,
+    label: document.getElementById('hero-checkout-btn').innerText,
+  }));
+  await page.close();
+  const toggles = after.events.filter((e) => e[0] === 'event' && e[1] === 'language_toggle');
+  assert.equal(toggles.length, 1);
+  assert.deepEqual(Object.keys(toggles[0][2]).sort(), ['language']);
+  assert.equal(toggles[0][2].language, 'es');
+  assert.ok(!JSON.stringify(after.events).includes('@'));
+  assert.equal(after.lang, 'es');
+  assert.match(after.label, /Descubre/);
+  assert.match(after.search, /utm_source=tiktok/);
+  assert.match(after.search, /utm_campaign=hero/);
+  assert.match(after.search, /(?:^|[?&])lang=es(?:&|$)/);
+});
+
+async function assertCheckoutEvents(search) {
+  const { page } = await openWrappedWithStubs({ ok: true }, search);
   await page.evaluate(() => {
     window.__ttq = [];
     const origTrack = window.ttq && window.ttq.track;
@@ -545,4 +631,12 @@ test('/wrapped Spanish CTA still fires checkout_click, begin_checkout and Initia
   assert.ok(events.some((e) => e[0] === 'event' && e[1] === 'checkout_click'));
   assert.ok(events.some((e) => e[0] === 'event' && e[1] === 'begin_checkout' && e[2].value === 7.99 && e[2].currency === 'USD'));
   assert.ok(ttq.some((e) => e[0] === 'InitiateCheckout'));
+}
+
+test('/wrapped English CTA fires checkout_click, begin_checkout and InitiateCheckout', async () => {
+  await assertCheckoutEvents('');
+});
+
+test('/wrapped Spanish CTA (?lang=es) still fires checkout_click, begin_checkout and InitiateCheckout', async () => {
+  await assertCheckoutEvents('?lang=es');
 });
