@@ -50,25 +50,38 @@
     }
   };
 
-  // Once per tab session. Call only after the server has verified the
-  // Stripe Checkout session as paid. sessionId is hashed locally and is
-  // not sent to TikTok; GA4 receives the hash as transaction_id, or no
-  // transaction_id if that hash would still reveal the raw id.
-  window.drLyraTrackPurchase = function (sessionId) {
+  // Once per tab session. Call only after /verify-session has accepted the
+  // Checkout session. amount is the session total in dollars
+  // (amount_total / 100). 0 is a completed 100% promotion and still fires.
+  // sessionId is hashed locally and is not sent to TikTok or GA4. That
+  // hash is the CompletePayment event_id and the GA4 transaction_id. If
+  // the hash would still reveal the raw id, both are omitted.
+  window.drLyraTrackPurchase = function (sessionId, amount) {
     if (urlStillHasSecret()) return;
     try {
       if (sessionStorage.getItem(PURCHASE_GUARD) === '1') return;
       sessionStorage.setItem(PURCHASE_GUARD, '1');
     } catch (e) {}
+    var value = COMMERCE.value;
+    if (typeof amount === 'number' && Number.isFinite(amount)) value = amount;
+    var commerce = {
+      value: value,
+      currency: COMMERCE.currency,
+      content_type: COMMERCE.content_type,
+      content_id: COMMERCE.content_id,
+    };
+    var eventId = '';
+    if (sessionId) {
+      var hashed = shortTrackingId(sessionId);
+      if (hashed && String(sessionId).indexOf(hashed) === -1) eventId = hashed;
+    }
     if (window.ttq && typeof window.ttq.track === 'function') {
-      window.ttq.track('CompletePayment', COMMERCE);
+      if (eventId) window.ttq.track('CompletePayment', commerce, { event_id: eventId });
+      else window.ttq.track('CompletePayment', commerce);
     }
     if (typeof window.gtag === 'function') {
-      var purchase = { value: COMMERCE.value, currency: COMMERCE.currency };
-      if (sessionId) {
-        var hashed = shortTrackingId(sessionId);
-        if (hashed && String(sessionId).indexOf(hashed) === -1) purchase.transaction_id = hashed;
-      }
+      var purchase = { value: value, currency: COMMERCE.currency };
+      if (eventId) purchase.transaction_id = eventId;
       window.gtag('event', 'purchase', purchase);
     }
   };
