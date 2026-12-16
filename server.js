@@ -78,6 +78,24 @@ function pickUtm(src) {
   }
   return out;
 }
+
+// A completed Checkout counts as a purchase when Stripe collected the
+// payment, or when a 100% promotion brought the total to $0 and the
+// buyer finished (payment_status no_payment_required, status complete).
+// An open or unpaid session does not.
+function sessionCountsAsPaid(session) {
+  return !!session
+    && (session.payment_status === 'paid'
+      || (session.payment_status === 'no_payment_required' && session.status === 'complete'));
+}
+
+// Dollars for the purchase event. amount_total is cents. 0 is a real
+// total (100% off) and must be returned, not treated as missing.
+function purchaseAmountDollars(session) {
+  if (!session || typeof session.amount_total !== 'number' || !Number.isFinite(session.amount_total)) return null;
+  return session.amount_total / 100;
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
@@ -357,6 +375,7 @@ app.post('/create-checkout-session', async (req, res) => {
         quantity: 1,
       }],
       mode: 'payment',
+      allow_promotion_codes: true,
       success_url: `${baseUrl}/app?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/`,
       metadata: utm,
@@ -373,8 +392,9 @@ app.get('/verify-session', async (req, res) => {
   if (!session_id) return res.status(400).json({ paid: false });
   try {
     const session = await stripe.checkout.sessions.retrieve(session_id);
-    const paid = session.payment_status === 'paid';
+    const paid = sessionCountsAsPaid(session);
     const email = session.customer_details?.email || null;
+    const amount = purchaseAmountDollars(session);
     if (paid) {
       const sales = readJSON(SALES_FILE);
       if (!sales[session_id]) {
@@ -389,7 +409,9 @@ app.get('/verify-session', async (req, res) => {
         writeJSON(SALES_FILE, sales);
       }
     }
-    res.json({ paid, email });
+    const body = { paid, email };
+    if (amount !== null) body.amount = amount;
+    res.json(body);
   } catch (err) {
     res.status(400).json({ paid: false });
   }
@@ -500,5 +522,9 @@ Tone: Warm, intelligent, slightly theatrical. Like a trusted friend with a PhD i
   }
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, '127.0.0.1', () => console.log(`Dr. Lyra is ready at http://127.0.0.1:${PORT}`));
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, '127.0.0.1', () => console.log(`Dr. Lyra is ready at http://127.0.0.1:${PORT}`));
+}
+
+module.exports = { sessionCountsAsPaid, purchaseAmountDollars };

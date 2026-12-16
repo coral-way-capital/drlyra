@@ -640,3 +640,87 @@ test('/wrapped English CTA fires checkout_click, begin_checkout and InitiateChec
 test('/wrapped Spanish CTA (?lang=es) still fires checkout_click, begin_checkout and InitiateCheckout', async () => {
   await assertCheckoutEvents('?lang=es');
 });
+
+test('a $0 verified session fires purchase and CompletePayment with value 0', async () => {
+  const token = 'cs_test_FAKESESSION_zero_total';
+  const page = await browser.newPage();
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const url = req.url();
+    if (url.includes('/verify-session')) {
+      req.respond({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ paid: true, email: null, amount: 0 }),
+      }).catch(() => {});
+      return;
+    }
+    if (TRACKER_HOST_PATTERN.test(url)) {
+      req.abort().catch(() => {});
+      return;
+    }
+    req.continue().catch(() => {});
+  });
+
+  await page.goto(`${BASE}/app?session_id=${token}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const dl = window.dataLayer || [];
+    for (let i = 0; i < dl.length; i++) {
+      if (dl[i] && dl[i][0] === 'event' && dl[i][1] === 'purchase') return true;
+    }
+    return false;
+  }, { timeout: 8000 });
+
+  const first = await page.evaluate(() => {
+    const purchases = [];
+    const dl = window.dataLayer || [];
+    for (let i = 0; i < dl.length; i++) {
+      const entry = [];
+      for (let j = 0; j < dl[i].length; j++) entry.push(dl[i][j]);
+      if (entry[0] === 'event' && entry[1] === 'purchase') purchases.push(entry[2] || {});
+    }
+    const payments = [];
+    const q = window.ttq || [];
+    for (let i = 0; i < q.length; i++) {
+      const item = q[i];
+      if (item && item[0] === 'track' && item[1] === 'CompletePayment') {
+        payments.push({ props: item[2] || {}, options: item[3] || {} });
+      }
+    }
+    return { purchases, payments, pageUrl: location.pathname + location.search + location.hash };
+  });
+
+  assert.equal(first.pageUrl, '/app');
+  assert.equal(first.purchases.length, 1);
+  assert.equal(first.payments.length, 1);
+  assert.equal(first.purchases[0].value, 0);
+  assert.equal(first.purchases[0].currency, 'USD');
+  assert.equal(first.payments[0].props.value, 0);
+  assert.equal(first.payments[0].props.currency, 'USD');
+  assert.equal(first.payments[0].props.content_type, 'product');
+  assert.equal(first.payments[0].props.content_id, 'drlyra-report');
+  assert.ok(first.payments[0].options.event_id, 'expected a CompletePayment event_id');
+  assert.equal(first.payments[0].options.event_id, first.purchases[0].transaction_id);
+  assert.notEqual(first.payments[0].options.event_id, token);
+  assert.ok(!token.includes(first.payments[0].options.event_id));
+  assert.ok(!JSON.stringify(first).includes(token));
+
+  await page.evaluate((sessionId) => window.drLyraTrackPurchase(sessionId, 0), token);
+  const again = await page.evaluate(() => {
+    let purchases = 0;
+    let payments = 0;
+    const dl = window.dataLayer || [];
+    for (let i = 0; i < dl.length; i++) {
+      if (dl[i] && dl[i][0] === 'event' && dl[i][1] === 'purchase') purchases += 1;
+    }
+    const q = window.ttq || [];
+    for (let i = 0; i < q.length; i++) {
+      const item = q[i];
+      if (item && item[0] === 'track' && item[1] === 'CompletePayment') payments += 1;
+    }
+    return { purchases, payments };
+  });
+  assert.equal(again.purchases, 1, 'a second $0 purchase call in the same page fired again');
+  assert.equal(again.payments, 1, 'a second $0 CompletePayment call in the same page fired again');
+  await page.close();
+});
