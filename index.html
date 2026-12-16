@@ -334,7 +334,7 @@
         if (data.paid) {
           if (data.email) sessionStorage.setItem('drlyra_buyer_email', data.email);
           hasPaid = true;
-          if (typeof window.drLyraTrackPurchase === 'function') window.drLyraTrackPurchase(sessionId);
+          if (typeof window.drLyraTrackPurchase === 'function') window.drLyraTrackPurchase(sessionId, data.amount);
           clearStash('drlyra_checkout_session_id');
           history.replaceState({}, '', '/app');
         }
