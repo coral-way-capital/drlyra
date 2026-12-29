@@ -145,13 +145,23 @@ app.post('/submit-lead', (req, res) => {
 });
 
 // ── Admin (HTTP Basic Auth) ───────────────────────────────────────────────────
-app.get('/admin', (req, res) => {
-  const pass   = process.env.ADMIN_PASSWORD || 'drlyra2026';
-  const expected = 'Basic ' + Buffer.from('admin:' + pass).toString('base64');
-  if (req.headers.authorization !== expected) {
+function requireAdmin(req, res, next) {
+  const pass = process.env.ADMIN_PASSWORD;
+  if (!pass) {
+    console.warn('Admin is not configured: ADMIN_PASSWORD is unset or empty');
+    return res.status(503).send('Admin is not configured');
+  }
+  const expected = Buffer.from('Basic ' + Buffer.from('admin:' + pass).toString('base64'));
+  const actual = Buffer.from(String(req.headers.authorization || ''));
+  const authorized = actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+  if (!authorized) {
     res.setHeader('WWW-Authenticate', 'Basic realm="Dr. Lyra Admin"');
     return res.status(401).send('Unauthorized');
   }
+  next();
+}
+
+app.get('/admin', requireAdmin, (req, res) => {
   const reports  = readJSON(REPORTS_FILE);
   const leads    = readJSON(LEADS_FILE);
   const sales    = readJSON(SALES_FILE);
@@ -193,13 +203,7 @@ app.get('/admin', (req, res) => {
   </body></html>`);
 });
 
-app.get('/admin/survey', (req, res) => {
-  const pass = process.env.ADMIN_PASSWORD || 'drlyra2026';
-  const expected = 'Basic ' + Buffer.from('admin:' + pass).toString('base64');
-  if (req.headers.authorization !== expected) {
-    res.setHeader('WWW-Authenticate', 'Basic realm="Dr. Lyra Admin"');
-    return res.status(401).send('Unauthorized');
-  }
+app.get('/admin/survey', requireAdmin, (req, res) => {
   const feedback = readJSON(FEEDBACK_FILE);
   const fList = Object.values(feedback).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   const stars = n => '★'.repeat(n||0) + '☆'.repeat(5-(n||0));
@@ -242,13 +246,7 @@ app.get('/admin/survey', (req, res) => {
   </body></html>`);
 });
 
-app.get('/admin/survey/:reportId', (req, res) => {
-  const pass = process.env.ADMIN_PASSWORD || 'drlyra2026';
-  const expected = 'Basic ' + Buffer.from('admin:' + pass).toString('base64');
-  if (req.headers.authorization !== expected) {
-    res.setHeader('WWW-Authenticate', 'Basic realm="Dr. Lyra Admin"');
-    return res.status(401).send('Unauthorized');
-  }
+app.get('/admin/survey/:reportId', requireAdmin, (req, res) => {
   const { reportId } = req.params;
   const feedback = readJSON(FEEDBACK_FILE);
   const f = Object.values(feedback).find(x => x.reportId === reportId);
@@ -287,13 +285,7 @@ app.post('/submit-feedback', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/test-email', async (req, res) => {
-  const pass = process.env.ADMIN_PASSWORD || 'drlyra2026';
-  const expected = 'Basic ' + Buffer.from('admin:' + pass).toString('base64');
-  if (req.headers.authorization !== expected) {
-    res.setHeader('WWW-Authenticate', 'Basic realm="Dr. Lyra Admin"');
-    return res.status(401).send('Unauthorized');
-  }
+app.get('/test-email', requireAdmin, async (req, res) => {
   const to = req.query.to;
   if (!to) return res.status(400).send('Missing ?to=email');
   if (!resend) return res.status(503).send('RESEND_API_KEY not configured');
